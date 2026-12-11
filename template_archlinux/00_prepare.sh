@@ -39,6 +39,9 @@ gpg --keyring "${CACHE_DIR}/gpghome/pubring.gpg" --verify "${CACHE_DIR}/${BOOTST
 
 if [ "${CACHE_DIR}/${BOOTSTRAP_TARBALL}" -nt "${CACHE_DIR}/bootstrap/.extracted" ]; then
     echo "  --> Extracting bootstrap tarball (nuking previous directory)..."
+    if [ -d "${CACHE_DIR}/bootstrap/etc/pacman.d/gnupg/private-keys-v1.d" ]; then
+        chattr -R -i -- "${CACHE_DIR}/bootstrap/etc/pacman.d/gnupg/private-keys-v1.d" || true
+    fi
     rm -rf "${CACHE_DIR}/bootstrap/"
     mkdir -p "${CACHE_DIR}/bootstrap"
     # By default will extract to a "root.x86_64" directory; strip that off

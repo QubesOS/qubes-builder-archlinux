@@ -92,9 +92,15 @@ if [ -n "$USE_QUBES_REPO_VERSION" ]; then
     fi
     cat "${repos_basename}-current.conf" \
         >> "$INSTALL_DIR/etc/pacman.conf"
-    "${TEMPLATE_CONTENT_DIR}/arch-chroot-lite" "$INSTALL_DIR" pacman-key --add /proc/self/fd/0 < "${key_path}"
     key_fpr=$(gpg --with-colons --show-key "${key_path}"| grep ^fpr: | cut -d : -f 10)
-    "${TEMPLATE_CONTENT_DIR}/arch-chroot-lite" "$INSTALL_DIR" pacman-key --lsign "$key_fpr"
+    # The pacman master secret key exists only in the ramfs that
+    # arch-chroot-lite mounts for one invocation, so the key has to be
+    # created, used to sign the Qubes repository key and discarded within a
+    # single invocation.
+    # shellcheck disable=SC2016
+    "${TEMPLATE_CONTENT_DIR}/arch-chroot-lite" "$INSTALL_DIR" /bin/sh -c \
+        'pacman-key --init && pacman-key --add /proc/self/fd/0 && pacman-key --lsign-key "$1"' \
+        sh "$key_fpr" < "${key_path}"
     echo "  --> Updating pacman sources..."
     run_pacman -Syu --noconfirm --noprogressbar
 fi
@@ -130,7 +136,7 @@ if ! grep -q /dmroot "${INSTALL_DIR}/etc/fstab"; then
 tmpfs                   /dev/shm                                    tmpfs   defaults,size=1G            0 0
 # This MUST be a ramfs, not a tmpfs!  The data here is incredibly sensitive
 # (allows root access) and must not be leaked to disk.
-tmpfs                   /etc/pacman.d/gnupg/private-keys-v1.d       ramfs   defaults,noexec,nosuid,nodev,mode=600    0 0
+tmpfs                   /etc/pacman.d/gnupg/private-keys-v1.d       ramfs   defaults,noexec,nosuid,nodev,mode=000    0 0
 
 EOF
 fi

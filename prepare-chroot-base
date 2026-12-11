@@ -28,6 +28,11 @@ exit_prepare() {
     local exit_code=$?
     echo "  --> Unbinding INSTALL_DIR..."
     umount "${BOOTSTRAP_DIR}/mnt" || true
+    # arch-chroot-lite marked the bootstrap's key directory immutable. The
+    # bootstrap is only a build tool; let it be removed again.
+    if [ -d "${BOOTSTRAP_DIR}/etc/pacman.d/gnupg/private-keys-v1.d" ]; then
+        chattr -R -i -- "${BOOTSTRAP_DIR}/etc/pacman.d/gnupg/private-keys-v1.d" || true
+    fi
     exit $exit_code
 }
 
