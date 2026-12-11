@@ -18,6 +18,10 @@ setup_volatile_secret_key_dir() {
     if [ "$SKIP_VOLATILE_SECRET_KEY_DIR" = "true" ]; then
         return
     fi
+    if [[ -z "$1" ]]; then
+        echo "ERROR: setup_volatile_secret_key_dir requires chroot directory argument" >&2
+        exit 1
+    fi
 
     # This directory stores secret GPG keys, so its contents must be kept secret
     # at all costs. Anyone with access to the files in it can compromise the
@@ -28,8 +32,9 @@ setup_volatile_secret_key_dir() {
     mkdir -p -m 0755 -- "${secret_key_dir%/*}" &&
     mkdir -p -m 0000 -- "$secret_key_dir" &&
 
-    # Create README
-    [[ -f "$secret_key_dir/README" ]] || cat > "$secret_key_dir/README" <<'EOF' &&
+    # Create README and enforce 0000 mode even if the directory pre-existed
+    if [[ ! -f "$secret_key_dir/README" ]]; then
+        cat > "$secret_key_dir/README" <<'EOF' &&
 # Why is this directory immutable?
 
 In QubesOS, a TemplateVM’s root volume is readable by all AppVMs based on it.
@@ -61,6 +66,8 @@ P.S.: Why a ramfs and not a tmpfs?  Data on a ramfs can never be paged out to
 disk, which ensures that this key is never leaked to swap partitions.  GPG
 internally locks its memory into RAM to prevent similar problems.
 EOF
+        chmod 0000 -- "$secret_key_dir"
+    fi &&
     # Mark private-keys-v1.d immutable, so that files (such as secret keys)
     # cannot accidentally be created in it.
     chattr -R +i -- "$secret_key_dir" &&
@@ -88,7 +95,7 @@ chroot_setup() {
         [ -c "$1/dev/$dev" ] || cp -a "/dev/$dev" "$1/dev/"
     done &&
 
-    setup_volatile_secret_key_dir &&
+    setup_volatile_secret_key_dir "$1" &&
 
     chroot_add_mount proc "$1/proc" -t proc -o nosuid,noexec,nodev &&
     chroot_add_mount sys "$1/sys" -t sysfs -o nosuid,noexec,nodev,ro &&
