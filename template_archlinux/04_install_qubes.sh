@@ -114,6 +114,11 @@ run_pacman -S --noconfirm --noprogressbar qubes-vm-recommended
 echo "  --> Installing repository qubes package..."
 run_pacman -S --noconfirm --noprogressbar qubes-vm-repo
 
+if [ "$USE_QUBES_REPO_VERSION" = "devel" ]; then
+    echo "  --> Installing repository qubes devel package..."
+    run_pacman -S --noconfirm --noprogressbar qubes-repo-devel
+fi
+
 if ! grep -q /dmroot "${INSTALL_DIR}/etc/fstab"; then
     echo "  --> Updating template fstab file..."
     cat >> "${INSTALL_DIR}/etc/fstab" <<EOF
